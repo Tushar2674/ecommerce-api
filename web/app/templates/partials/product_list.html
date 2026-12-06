@@ -1,0 +1,39 @@
+{% if error %}
+<div class="alert">{{ error }}</div>
+{% elif not items %}
+<div class="empty">No products found. Try a different search.</div>
+{% else %}
+<p class="muted">{{ total }} product{{ "" if total == 1 else "s" }}</p>
+<div class="grid">
+  {% for p in items %}
+  <article class="product">
+    <div class="thumb"><span class="chip">{{ cat_names.get(p.category_id, "") }}</span>{{ p.name[0]|upper }}</div>
+    <h3>{{ p.name }}</h3>
+    <p class="desc">{{ (p.description or "")|truncate(70) }}</p>
+    <div class="row">
+      <span class="price">₹{{ p.price }}</span>
+          {% if p.stock > 0 %}
+    <button class="btn small-btn" hx-post="/cart/add" hx-vals='{"product_id": {{ p.id }}}'
+            hx-target="this" hx-swap="outerHTML">Add to cart</button>
+    {% else %}
+    <button class="btn small-btn" disabled>Out of stock</button>
+    {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}
+  <a class="btn" href="/shop?{{ qs }}{{ '&' if qs }}page={{ page - 1 }}"
+     hx-get="/shop?{{ qs }}{{ '&' if qs }}page={{ page - 1 }}" hx-target="#results" hx-push-url="true">Previous</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}
+  <a class="btn" href="/shop?{{ qs }}{{ '&' if qs }}page={{ page + 1 }}"
+     hx-get="/shop?{{ qs }}{{ '&' if qs }}page={{ page + 1 }}" hx-target="#results" hx-push-url="true">Next</a>
+  {% endif %}
+</nav>
+{% endif %}
+{% endif %}

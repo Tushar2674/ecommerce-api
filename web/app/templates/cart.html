@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Your cart · Shopyholic{% endblock %}
+
+{% block content %}
+<h1>Your cart</h1>
+<div id="cart">
+  {% include "partials/cart_table.html" %}
+</div>
+{% endblock %}

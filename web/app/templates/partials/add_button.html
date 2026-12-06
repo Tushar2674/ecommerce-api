@@ -1,0 +1,3 @@
+<button class="btn small-btn" hx-post="/cart/add" hx-vals='{"product_id": {{ product_id }}}'
+        hx-target="this" hx-swap="outerHTML">Added ✓ Add another</button>
+<span id="cart-count" class="count" hx-swap-oob="true">{{ count }}</span>

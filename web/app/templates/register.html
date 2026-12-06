@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Sign up · Shopyholic{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <h1>Create account</h1>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/register">
+    <label>Email
+      <input type="email" name="email" value="{{ email }}" required autofocus>
+    </label>
+    <label>Password (8 to 72 characters)
+      <input type="password" name="password" minlength="8" maxlength="72" required>
+    </label>
+    <button class="btn" type="submit">Sign up</button>
+  </form>
+  <p class="muted">Already have an account? <a href="/login">Log in</a></p>
+</section>
+{% endblock %}

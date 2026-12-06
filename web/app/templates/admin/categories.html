@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Admin · Categories{% endblock %}
+
+{% block content %}
+<h1>Admin</h1>
+{% include "admin/_tabs.html" %}
+
+<section class="card">
+  <h2>New category</h2>
+  <form method="post" action="/admin/categories" class="inline-form">
+    <input name="name" placeholder="Name" required maxlength="255">
+    <input name="description" placeholder="Description (optional)">
+    <button class="btn" type="submit">Add</button>
+  </form>
+</section>
+
+<table class="table" style="margin-top: 24px">
+  <thead><tr><th>ID</th><th>Name</th><th>Description</th></tr></thead>
+  <tbody>
+    {% for c in categories %}
+    <tr><td>{{ c.id }}</td><td>{{ c.name }}</td><td>{{ c.description or "" }}</td></tr>
+    {% else %}
+    <tr><td colspan="3" class="muted">No categories yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

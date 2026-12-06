@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Shopyholic{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="/">Shopyholic</a>
+                  <nav>
+        <a href="/shop">Shop</a>
+        <a href="/cart">Cart <span id="cart-count" class="count">{{ cart_count|default(0) }}</span></a>
+        {% if user %}
+          <a href="/orders">Orders</a>
+          {% if user.role == "admin" %}<a href="/admin">Admin</a>{% endif %}
+          <span class="who">{{ user.email }}</span>
+          <form method="post" action="/logout" class="inline">
+            <button class="link-btn" type="submit">Logout</button>
+          </form>
+        {% else %}
+          <a href="/login">Login</a>
+          <a class="btn small" href="/register">Sign up</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.text }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">Shopyholic demo · FastAPI · MySQL · HTMX</footer>
+</body>
+</html>

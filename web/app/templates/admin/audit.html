@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Admin · Audit log{% endblock %}
+
+{% block content %}
+<h1>Admin</h1>
+{% include "admin/_tabs.html" %}
+
+<form method="get" action="/admin/audit" class="filters">
+  <input name="entity" placeholder="Entity (e.g. order)" value="{{ entity }}">
+  <input name="entity_id" placeholder="Entity ID" value="{{ entity_id }}">
+  <input name="user_id" placeholder="User ID" value="{{ user_id }}">
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+
+<table class="table">
+  <thead>
+    <tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>Entity ID</th></tr>
+  </thead>
+  <tbody>
+    {% for log in logs %}
+    <tr>
+      <td>{{ log.created_at[:19]|replace("T", " ") }}</td>
+      <td>{{ log.user_id if log.user_id is not none else "-" }}</td>
+      <td>{{ log.action }}</td>
+      <td>{{ log.entity }}</td>
+      <td>{{ log.entity_id if log.entity_id is not none else "-" }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No log entries found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<nav class="pager">
+  {% if page > 1 %}<a class="btn" href="/admin/audit?{{ qs }}{{ '&' if qs }}page={{ page - 1 }}">Previous</a>{% endif %}
+  <span>Page {{ page }}</span>
+  {% if has_next %}<a class="btn" href="/admin/audit?{{ qs }}{{ '&' if qs }}page={{ page + 1 }}">Next</a>{% endif %}
+</nav>
+{% endblock %}

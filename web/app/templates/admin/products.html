@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Admin · Products{% endblock %}
+
+{% block content %}
+<h1>Admin</h1>
+{% include "admin/_tabs.html" %}
+<p><a class="btn" href="/admin/products/new">+ New product</a></p>
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+
+<table class="table">
+  <thead>
+    <tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for p in items %}
+    <tr>
+      <td>{{ p.id }}</td>
+      <td>{{ p.name }}</td>
+      <td>{{ cat_names.get(p.category_id, "") }}</td>
+      <td>₹{{ p.price }}</td>
+      <td>{{ p.stock }}</td>
+      <td class="actions">
+        <a href="/admin/products/{{ p.id }}/edit">Edit</a>
+        <form method="post" action="/admin/products/{{ p.id }}/delete" class="inline"
+              onsubmit="return confirm('Delete this product?')">
+          <button class="link-btn danger-text" type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<nav class="pager">
+  {% if page > 1 %}<a class="btn" href="/admin/products?page={{ page - 1 }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn" href="/admin/products?page={{ page + 1 }}">Next</a>{% endif %}
+</nav>
+{% endblock %}

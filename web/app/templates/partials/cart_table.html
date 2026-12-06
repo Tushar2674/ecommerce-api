@@ -1,0 +1,45 @@
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+
+{% if not items %}
+<div class="empty">Your cart is empty. <a href="/shop">Continue shopping</a></div>
+{% else %}
+<table class="table">
+  <thead>
+    <tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for it in items %}
+    <tr>
+      <td>{{ it.product.name }}</td>
+      <td>₹{{ it.product.price }}</td>
+      <td>
+        <form hx-post="/cart/update" hx-target="#cart" hx-trigger="change" class="qty-form">
+          <input type="hidden" name="product_id" value="{{ it.product.id }}">
+          <input type="number" name="quantity" value="{{ it.qty }}" min="1" max="100">
+        </form>
+      </td>
+      <td>₹{{ "%.2f"|format(it.line) }}</td>
+      <td>
+        <button class="link-btn" hx-post="/cart/remove"
+                hx-vals='{"product_id": {{ it.product.id }}}' hx-target="#cart">Remove</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="3" class="right"><strong>Total</strong></td>
+      <td><strong>₹{{ "%.2f"|format(total) }}</strong></td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+
+<form method="post" action="/checkout" class="checkout">
+  <button class="btn" type="submit">Place order</button>
+</form>
+{% endif %}
+
+{% if oob %}
+<span id="cart-count" class="count" hx-swap-oob="true">{{ cart_count }}</span>
+{% endif %}

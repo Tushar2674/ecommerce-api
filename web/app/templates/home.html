@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <h1>Welcome to Shopyholic</h1>
+  <p><a class="btn" href="/shop" style="margin-top:16px">Browse products</a></p>
+</section>
+
+<section class="card">
+  <h2>System status</h2>
+  <div hx-get="/status" hx-trigger="load, every 30s">Checking...</div>
+</section>
+{% endblock %}
