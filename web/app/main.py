@@ -20,13 +20,17 @@ PAGE_SIZE = 12
 
 app = FastAPI(title="Shopyholic Web")
 app.add_middleware(
-    SessionMiddleware, secret_key=SESSION_SECRET, https_only=COOKIE_SECURE, same_site="lax"
+    SessionMiddleware,
+    secret_key=SESSION_SECRET,
+    https_only=COOKIE_SECURE,
+    same_site="lax",
 )
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 
 # ---------- helpers ----------
+
 
 def api_headers(request: Request, token: str | None = None) -> dict:
     """Headers for calls to the API: the visitor's IP (for rate limiting) and the token."""
@@ -51,13 +55,16 @@ async def get_user(request: Request) -> dict | None:
     return resp.json() if resp.status_code == 200 else None
 
 
-async def render(request: Request, name: str, context: dict | None = None, status_code: int = 200):
+async def render(
+    request: Request, name: str, context: dict | None = None, status_code: int = 200
+):
     """Render a full page with the user, cart count and any flash message available."""
     ctx = dict(context or {})
     ctx["user"] = await get_user(request)
     ctx["cart_count"] = sum(get_cart(request).values())
     ctx["flash"] = request.session.pop("flash", None)
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
 
 def safe_next(value: str) -> str:
     """Only allow redirects to paths on this site (blocks open-redirect tricks)."""
@@ -68,7 +75,12 @@ def safe_next(value: str) -> str:
 
 def set_login_cookie(response, token: str) -> None:
     response.set_cookie(
-        COOKIE_NAME, token, httponly=True, samesite="lax", secure=COOKIE_SECURE, path="/"
+        COOKIE_NAME,
+        token,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        path="/",
     )
 
 
@@ -93,6 +105,7 @@ async def login_user(request: Request, email: str, password: str):
 
 
 # ---------- pages ----------
+
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
@@ -120,8 +133,13 @@ async def shop(
     sort: str = "newest",
     page: Annotated[int, Query(ge=1)] = 1,
 ):
-    filters = {"q": q.strip(), "category_id": category_id.strip(),
-               "min_price": min_price.strip(), "max_price": max_price.strip(), "sort": sort}
+    filters = {
+        "q": q.strip(),
+        "category_id": category_id.strip(),
+        "min_price": min_price.strip(),
+        "max_price": max_price.strip(),
+        "sort": sort,
+    }
     filters = {k: v for k, v in filters.items() if v}
 
     params = {"sort": sort, "page": page, "size": PAGE_SIZE}
@@ -139,7 +157,9 @@ async def shop(
     error = None
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-            resp = await client.get("/products", params=params, headers=api_headers(request))
+            resp = await client.get(
+                "/products", params=params, headers=api_headers(request)
+            )
             cat_resp = await client.get("/categories", headers=api_headers(request))
         resp.raise_for_status()
         data = resp.json()
@@ -173,15 +193,22 @@ async def shop(
     is_restore = request.headers.get("HX-History-Restore-Request") == "true"
     if is_htmx and not is_restore:
         # Live search: return only the product list (no user lookup needed).
-        return templates.TemplateResponse(request, "partials/product_list.html", context)
+        return templates.TemplateResponse(
+            request, "partials/product_list.html", context
+        )
     return await render(request, "shop.html", context)
 
 
 # ---------- authentication ----------
 
+
 @app.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"):
-    return await render(request, "login.html", {"next_url": next_url, "error": None, "email": ""})
+async def login_page(
+    request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"
+):
+    return await render(
+        request, "login.html", {"next_url": next_url, "error": None, "email": ""}
+    )
 
 
 @app.post("/login", response_class=HTMLResponse)
@@ -194,7 +221,9 @@ async def login_submit(
     token, error = await login_user(request, email.strip(), password)
     if error:
         return await render(
-            request, "login.html", {"next_url": next_url, "error": error, "email": email},
+            request,
+            "login.html",
+            {"next_url": next_url, "error": error, "email": email},
             status_code=400,
         )
     response = RedirectResponse(safe_next(next_url), status_code=303)
@@ -236,7 +265,9 @@ async def register_submit(
             error = "Something went wrong. Please try again."
     except httpx.HTTPError:
         error = "The server is unavailable. Please try again."
-    return await render(request, "register.html", {"error": error, "email": email}, status_code=400)
+    return await render(
+        request, "register.html", {"error": error, "email": email}, status_code=400
+    )
 
 
 @app.post("/logout")
@@ -245,7 +276,9 @@ async def logout():
     response.delete_cookie(COOKIE_NAME, path="/")
     return response
 
+
 # ---------- cart (kept in the signed session cookie) ----------
+
 
 def get_cart(request: Request) -> dict:
     return dict(request.session.get("cart", {}))
@@ -285,7 +318,10 @@ async def load_cart(request: Request):
         ids = list(cart)
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
             responses = await asyncio.gather(
-                *[client.get(f"/products/{pid}", headers=api_headers(request)) for pid in ids],
+                *[
+                    client.get(f"/products/{pid}", headers=api_headers(request))
+                    for pid in ids
+                ],
                 return_exceptions=True,
             )
         for pid, resp in zip(ids, responses, strict=True):
@@ -306,8 +342,11 @@ async def load_cart(request: Request):
 async def cart_fragment(request: Request, error: str | None = None):
     items, total = await load_cart(request)
     context = {
-        "items": items, "total": total, "error": error,
-        "cart_count": sum(get_cart(request).values()), "oob": True,
+        "items": items,
+        "total": total,
+        "error": error,
+        "cart_count": sum(get_cart(request).values()),
+        "oob": True,
     }
     return templates.TemplateResponse(request, "partials/cart_table.html", context)
 
@@ -329,7 +368,9 @@ async def cart_add(
 @app.get("/cart", response_class=HTMLResponse)
 async def cart_page(request: Request):
     items, total = await load_cart(request)
-    return await render(request, "cart.html", {"items": items, "total": total, "error": None})
+    return await render(
+        request, "cart.html", {"items": items, "total": total, "error": None}
+    )
 
 
 @app.post("/cart/update", response_class=HTMLResponse)
@@ -358,6 +399,7 @@ async def cart_remove(request: Request, product_id: Annotated[int, Form()]):
 
 # ---------- checkout and orders ----------
 
+
 @app.post("/checkout")
 async def checkout(request: Request):
     token = request.cookies.get(COOKIE_NAME)
@@ -369,10 +411,16 @@ async def checkout(request: Request):
     if not cart:
         return RedirectResponse("/cart", status_code=303)
 
-    payload = {"items": [{"product_id": int(pid), "quantity": qty} for pid, qty in cart.items()]}
+    payload = {
+        "items": [
+            {"product_id": int(pid), "quantity": qty} for pid, qty in cart.items()
+        ]
+    }
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
-            resp = await client.post("/orders", json=payload, headers=api_headers(request, token))
+            resp = await client.post(
+                "/orders", json=payload, headers=api_headers(request, token)
+            )
     except httpx.HTTPError:
         flash(request, "error", "The server is unavailable. Please try again.")
         return RedirectResponse("/cart", status_code=303)
@@ -382,7 +430,11 @@ async def checkout(request: Request):
         flash(request, "ok", f"Order #{resp.json()['id']} placed. Thank you!")
         return RedirectResponse("/orders", status_code=303)
 
-    flash(request, "error", api_error(resp, "Could not place your order. Please try again."))
+    flash(
+        request,
+        "error",
+        api_error(resp, "Could not place your order. Please try again."),
+    )
     return RedirectResponse("/cart", status_code=303)
 
 
@@ -399,7 +451,8 @@ async def orders_page(request: Request, page: Annotated[int, Query(ge=1)] = 1):
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
             resp = await client.get(
-                "/orders", params={"page": page, "size": size},
+                "/orders",
+                params={"page": page, "size": size},
                 headers=api_headers(request, token),
             )
             if resp.status_code == 401:
@@ -408,7 +461,10 @@ async def orders_page(request: Request, page: Annotated[int, Query(ge=1)] = 1):
             orders = resp.json()
             ids = sorted({item["product_id"] for o in orders for item in o["items"]})
             product_resps = await asyncio.gather(
-                *[client.get(f"/products/{i}", headers=api_headers(request)) for i in ids],
+                *[
+                    client.get(f"/products/{i}", headers=api_headers(request))
+                    for i in ids
+                ],
                 return_exceptions=True,
             )
         for i, r in zip(ids, product_resps, strict=True):
@@ -418,8 +474,11 @@ async def orders_page(request: Request, page: Annotated[int, Query(ge=1)] = 1):
         error = "Could not load your orders right now."
 
     context = {
-        "orders": orders, "names": names, "page": page,
-        "has_next": len(orders) == size, "error": error,
+        "orders": orders,
+        "names": names,
+        "page": page,
+        "has_next": len(orders) == size,
+        "error": error,
     }
     return await render(request, "orders.html", context)
 
@@ -444,14 +503,18 @@ async def cancel_order(request: Request, order_id: int):
         flash(request, "error", api_error(resp, "Could not cancel this order."))
     return RedirectResponse("/orders", status_code=303)
 
+
 # ---------- admin ----------
+
 
 async def admin_guard(request: Request):
     """Returns (token, redirect). A redirect is returned when the visitor is not an admin."""
     user = await get_user(request)
     if user is None:
         flash(request, "error", "Please log in as an admin.")
-        return None, RedirectResponse(f"/login?next={request.url.path}", status_code=303)
+        return None, RedirectResponse(
+            f"/login?next={request.url.path}", status_code=303
+        )
     if user.get("role") != "admin":
         flash(request, "error", "Admins only.")
         return None, RedirectResponse("/", status_code=303)
@@ -497,7 +560,8 @@ async def admin_products(request: Request, page: Annotated[int, Query(ge=1)] = 1
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
             resp = await client.get(
-                "/admin/products", params={"page": page, "size": size},
+                "/admin/products",
+                params={"page": page, "size": size},
                 headers=api_headers(request, token),
             )
         resp.raise_for_status()
@@ -506,7 +570,10 @@ async def admin_products(request: Request, page: Annotated[int, Query(ge=1)] = 1
         error = "Could not load products."
     categories = await load_categories(request)
     context = {
-        "tab": "products", "items": data["items"], "page": page, "error": error,
+        "tab": "products",
+        "items": data["items"],
+        "page": page,
+        "error": error,
         "pages": max(1, math.ceil(data["total"] / size)),
         "cat_names": {c["id"]: c["name"] for c in categories},
     }
@@ -518,9 +585,20 @@ async def admin_product_new(request: Request):
     _token, redirect = await admin_guard(request)
     if redirect:
         return redirect
-    values = {"name": "", "description": "", "price": "", "stock": "0", "category_id": ""}
-    context = {"tab": "products", "mode": "new", "values": values, "error": None,
-               "categories": await load_categories(request)}
+    values = {
+        "name": "",
+        "description": "",
+        "price": "",
+        "stock": "0",
+        "category_id": "",
+    }
+    context = {
+        "tab": "products",
+        "mode": "new",
+        "values": values,
+        "error": None,
+        "categories": await load_categories(request),
+    }
     return await render(request, "admin/product_form.html", context)
 
 
@@ -536,21 +614,33 @@ async def admin_product_create(
     token, redirect = await admin_guard(request)
     if redirect:
         return redirect
-    values = {"name": name, "description": description, "price": price,
-              "stock": stock, "category_id": category_id}
+    values = {
+        "name": name,
+        "description": description,
+        "price": price,
+        "stock": stock,
+        "category_id": category_id,
+    }
     payload, error = product_payload(name, description, price, stock, category_id)
     if payload:
         try:
             async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-                resp = await client.post("/products", json=payload, headers=api_headers(request, token))
+                resp = await client.post(
+                    "/products", json=payload, headers=api_headers(request, token)
+                )
             if resp.status_code == 201:
                 flash(request, "ok", f"Product '{payload['name']}' created.")
                 return RedirectResponse("/admin/products", status_code=303)
             error = api_error(resp, "Could not create the product.")
         except httpx.HTTPError:
             error = "The server is unavailable. Please try again."
-    context = {"tab": "products", "mode": "new", "values": values, "error": error,
-               "categories": await load_categories(request)}
+    context = {
+        "tab": "products",
+        "mode": "new",
+        "values": values,
+        "error": error,
+        "categories": await load_categories(request),
+    }
     return await render(request, "admin/product_form.html", context, status_code=400)
 
 
@@ -561,17 +651,31 @@ async def admin_product_edit(request: Request, product_id: int):
         return redirect
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-            resp = await client.get(f"/admin/products/{product_id}", headers=api_headers(request, token))
+            resp = await client.get(
+                f"/admin/products/{product_id}", headers=api_headers(request, token)
+            )
     except httpx.HTTPError:
         resp = None
     if resp is None or resp.status_code != 200:
         flash(request, "error", "Product not found.")
         return RedirectResponse("/admin/products", status_code=303)
     p = resp.json()
-    values = {"name": p["name"], "description": p["description"] or "", "price": p["price"],
-              "stock": p["stock"], "category_id": p["category_id"], "is_active": p["is_active"]}
-    context = {"tab": "products", "mode": "edit", "product_id": product_id, "values": values,
-               "error": None, "categories": await load_categories(request)}
+    values = {
+        "name": p["name"],
+        "description": p["description"] or "",
+        "price": p["price"],
+        "stock": p["stock"],
+        "category_id": p["category_id"],
+        "is_active": p["is_active"],
+    }
+    context = {
+        "tab": "products",
+        "mode": "edit",
+        "product_id": product_id,
+        "values": values,
+        "error": None,
+        "categories": await load_categories(request),
+    }
     return await render(request, "admin/product_form.html", context)
 
 
@@ -589,8 +693,14 @@ async def admin_product_update(
     token, redirect = await admin_guard(request)
     if redirect:
         return redirect
-    values = {"name": name, "description": description, "price": price, "stock": stock,
-              "category_id": category_id, "is_active": bool(is_active)}
+    values = {
+        "name": name,
+        "description": description,
+        "price": price,
+        "stock": stock,
+        "category_id": category_id,
+        "is_active": bool(is_active),
+    }
     payload, error = product_payload(name, description, price, stock, category_id)
     if payload:
         # The API's update model needs every field, so we always send all of them.
@@ -599,7 +709,9 @@ async def admin_product_update(
         try:
             async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
                 resp = await client.put(
-                    f"/products/{product_id}", json=payload, headers=api_headers(request, token)
+                    f"/products/{product_id}",
+                    json=payload,
+                    headers=api_headers(request, token),
                 )
             if resp.status_code == 200:
                 flash(request, "ok", f"Product #{product_id} updated.")
@@ -607,8 +719,14 @@ async def admin_product_update(
             error = api_error(resp, "Could not update the product.")
         except httpx.HTTPError:
             error = "The server is unavailable. Please try again."
-    context = {"tab": "products", "mode": "edit", "product_id": product_id, "values": values,
-               "error": error, "categories": await load_categories(request)}
+    context = {
+        "tab": "products",
+        "mode": "edit",
+        "product_id": product_id,
+        "values": values,
+        "error": error,
+        "categories": await load_categories(request),
+    }
     return await render(request, "admin/product_form.html", context, status_code=400)
 
 
@@ -619,7 +737,9 @@ async def admin_product_delete(request: Request, product_id: int):
         return redirect
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-            resp = await client.delete(f"/products/{product_id}", headers=api_headers(request, token))
+            resp = await client.delete(
+                f"/products/{product_id}", headers=api_headers(request, token)
+            )
         if resp.status_code == 204:
             flash(request, "ok", f"Product #{product_id} deleted.")
         else:
@@ -635,7 +755,11 @@ async def admin_categories(request: Request):
     if redirect:
         return redirect
     categories = await load_categories(request)
-    return await render(request, "admin/categories.html", {"tab": "categories", "categories": categories})
+    return await render(
+        request,
+        "admin/categories.html",
+        {"tab": "categories", "categories": categories},
+    )
 
 
 @app.post("/admin/categories")
@@ -650,7 +774,9 @@ async def admin_category_create(
     payload = {"name": name.strip(), "description": description.strip() or None}
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-            resp = await client.post("/categories", json=payload, headers=api_headers(request, token))
+            resp = await client.post(
+                "/categories", json=payload, headers=api_headers(request, token)
+            )
         if resp.status_code == 201:
             flash(request, "ok", f"Category '{payload['name']}' created.")
         else:
@@ -672,14 +798,22 @@ async def admin_audit(
     if redirect:
         return redirect
     size = 25
-    filters = {k: v.strip() for k, v in
-               {"entity": entity, "entity_id": entity_id, "user_id": user_id}.items() if v.strip()}
+    filters = {
+        k: v.strip()
+        for k, v in {
+            "entity": entity,
+            "entity_id": entity_id,
+            "user_id": user_id,
+        }.items()
+        if v.strip()
+    }
     logs = []
     error = None
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
             resp = await client.get(
-                "/admin/audit-logs", params={**filters, "page": page, "size": size},
+                "/admin/audit-logs",
+                params={**filters, "page": page, "size": size},
                 headers=api_headers(request, token),
             )
         if resp.status_code == 200:
@@ -691,9 +825,15 @@ async def admin_audit(
     except httpx.HTTPError:
         error = "The server is unavailable. Please try again."
     context = {
-        "tab": "audit", "logs": logs, "error": error, "page": page,
-        "has_next": len(logs) == size, "qs": urlencode(filters),
-        "entity": entity, "entity_id": entity_id, "user_id": user_id,
+        "tab": "audit",
+        "logs": logs,
+        "error": error,
+        "page": page,
+        "has_next": len(logs) == size,
+        "qs": urlencode(filters),
+        "entity": entity,
+        "entity_id": entity_id,
+        "user_id": user_id,
     }
     return await render(request, "admin/audit.html", context)
 
@@ -705,18 +845,25 @@ async def admin_product_toggle(request: Request, product_id: int):
         return redirect
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-            resp = await client.get(f"/admin/products/{product_id}", headers=api_headers(request, token))
+            resp = await client.get(
+                f"/admin/products/{product_id}", headers=api_headers(request, token)
+            )
             if resp.status_code != 200:
                 flash(request, "error", "Product not found.")
                 return RedirectResponse("/admin/products", status_code=303)
             p = resp.json()
             payload = {
-                "name": p["name"], "description": p["description"] or "", "price": p["price"],
-                "stock": p["stock"], "category_id": p["category_id"],
+                "name": p["name"],
+                "description": p["description"] or "",
+                "price": p["price"],
+                "stock": p["stock"],
+                "category_id": p["category_id"],
                 "is_active": not p["is_active"],
             }
             put = await client.put(
-                f"/products/{product_id}", json=payload, headers=api_headers(request, token)
+                f"/products/{product_id}",
+                json=payload,
+                headers=api_headers(request, token),
             )
         if put.status_code == 200:
             state = "activated" if payload["is_active"] else "deactivated"
@@ -726,6 +873,7 @@ async def admin_product_toggle(request: Request, product_id: int):
     except httpx.HTTPError:
         flash(request, "error", "The server is unavailable. Please try again.")
     return RedirectResponse("/admin/products", status_code=303)
+
 
 @app.get("/profile", response_class=HTMLResponse)
 async def profile(request: Request):
