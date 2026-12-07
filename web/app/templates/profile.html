@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My profile · Shopyholic{% endblock %}
+
+{% block content %}
+<h1>My profile</h1>
+<section class="card profile">
+  <div class="avatar big">{{ user.email[0]|upper }}</div>
+  <dl>
+    <dt>Email</dt><dd>{{ user.email }}</dd>
+    <dt>Account type</dt>
+    <dd><span class="badge {{ 'admin' if user.role == 'admin' else 'ok' }}">{{ user.role|capitalize }}</span></dd>
+    <dt>Member since</dt><dd>{{ user.created_at[:10] }}</dd>
+    <dt>User ID</dt><dd>#{{ user.id }}</dd>
+  </dl>
+  <p><a class="btn" href="/orders">View my orders</a></p>
+</section>
+{% endblock %}

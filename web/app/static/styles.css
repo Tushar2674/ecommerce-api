@@ -122,3 +122,35 @@ h1 { margin: 0 0 16px; }
   flex: 1 1 200px; padding: 10px 12px; border: 1px solid var(--border);
   border-radius: 8px; font-size: 1rem;
 }
+.menu-toggle { display: none; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; cursor: pointer; margin-left: 20px;
+}
+.avatar.big { width: 52px; height: 52px; font-size: 1.3rem; margin-left: 0; cursor: default; }
+.badge.admin { background: #ecebfb; color: var(--brand); }
+.drawer-overlay {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 40;
+}
+.drawer {
+  position: fixed; top: 0; right: 0; height: 100%; width: 300px; max-width: 85vw;
+  background: var(--card); box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+  transform: translateX(100%); transition: transform 0.25s; z-index: 50;
+  display: flex; flex-direction: column; padding: 20px;
+}
+.menu-toggle:checked ~ .drawer-overlay { opacity: 1; pointer-events: auto; }
+.menu-toggle:checked ~ .drawer { transform: translateX(0); }
+.drawer-head { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.drawer-email { font-weight: 600; word-break: break-all; margin-bottom: 4px; }
+.drawer-close { margin-left: auto; font-size: 1.8rem; cursor: pointer; color: var(--muted); line-height: 1; }
+.drawer-links { display: flex; flex-direction: column; padding: 12px 0; flex: 1; }
+.drawer-links a { padding: 10px 6px; color: var(--text); text-decoration: none; font-weight: 500; border-radius: 6px; }
+.drawer-links a:hover { background: #f1f0fb; color: var(--brand); }
+.drawer-section { margin: 14px 6px 4px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.btn.block { width: 100%; }
+.profile { display: flex; flex-direction: column; gap: 16px; max-width: 520px; }
+.profile dl { display: grid; grid-template-columns: 140px 1fr; gap: 10px 12px; margin: 0; }
+.profile dt { color: var(--muted); }
+.profile dd { margin: 0; font-weight: 600; }

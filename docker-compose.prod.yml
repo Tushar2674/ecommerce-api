@@ -30,7 +30,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api --proxy-headers --forwarded-allow-ips '*'"
+
+  web:
+    build: ./web
+    container_name: ecommerce_web
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+      SESSION_SECRET: ${SESSION_SECRET}
+      COOKIE_SECURE: "true"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    depends_on:
+      - api
 
   redis:
     image: redis:7-alpine
@@ -46,10 +58,9 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
-      - ./frontend:/srv
       - caddy_data:/data
     depends_on:
-      - api
+      - web
 
 volumes:
   mysql_data:

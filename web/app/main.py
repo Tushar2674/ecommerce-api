@@ -280,7 +280,7 @@ async def load_cart(request: Request):
     """Fetch current product details for everything in the cart."""
     cart = get_cart(request)
     items = []
-    total = Decimal("0")
+    total = Decimal(0)
     if cart:
         ids = list(cart)
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
@@ -497,8 +497,8 @@ async def admin_products(request: Request, page: Annotated[int, Query(ge=1)] = 1
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
             resp = await client.get(
-                "/products", params={"page": page, "size": size, "sort": "newest"},
-                headers=api_headers(request),
+                "/admin/products", params={"page": page, "size": size},
+                headers=api_headers(request, token),
             )
         resp.raise_for_status()
         data = resp.json()
@@ -515,7 +515,7 @@ async def admin_products(request: Request, page: Annotated[int, Query(ge=1)] = 1
 
 @app.get("/admin/products/new", response_class=HTMLResponse)
 async def admin_product_new(request: Request):
-    token, redirect = await admin_guard(request)
+    _token, redirect = await admin_guard(request)
     if redirect:
         return redirect
     values = {"name": "", "description": "", "price": "", "stock": "0", "category_id": ""}
@@ -561,7 +561,7 @@ async def admin_product_edit(request: Request, product_id: int):
         return redirect
     try:
         async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
-            resp = await client.get(f"/products/{product_id}", headers=api_headers(request))
+            resp = await client.get(f"/admin/products/{product_id}", headers=api_headers(request, token))
     except httpx.HTTPError:
         resp = None
     if resp is None or resp.status_code != 200:
@@ -631,7 +631,7 @@ async def admin_product_delete(request: Request, product_id: int):
 
 @app.get("/admin/categories", response_class=HTMLResponse)
 async def admin_categories(request: Request):
-    token, redirect = await admin_guard(request)
+    _token, redirect = await admin_guard(request)
     if redirect:
         return redirect
     categories = await load_categories(request)
@@ -696,3 +696,40 @@ async def admin_audit(
         "entity": entity, "entity_id": entity_id, "user_id": user_id,
     }
     return await render(request, "admin/audit.html", context)
+
+
+@app.post("/admin/products/{product_id}/toggle")
+async def admin_product_toggle(request: Request, product_id: int):
+    token, redirect = await admin_guard(request)
+    if redirect:
+        return redirect
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.get(f"/admin/products/{product_id}", headers=api_headers(request, token))
+            if resp.status_code != 200:
+                flash(request, "error", "Product not found.")
+                return RedirectResponse("/admin/products", status_code=303)
+            p = resp.json()
+            payload = {
+                "name": p["name"], "description": p["description"] or "", "price": p["price"],
+                "stock": p["stock"], "category_id": p["category_id"],
+                "is_active": not p["is_active"],
+            }
+            put = await client.put(
+                f"/products/{product_id}", json=payload, headers=api_headers(request, token)
+            )
+        if put.status_code == 200:
+            state = "activated" if payload["is_active"] else "deactivated"
+            flash(request, "ok", f"Product #{product_id} {state}.")
+        else:
+            flash(request, "error", api_error(put, "Could not update the product."))
+    except httpx.HTTPError:
+        flash(request, "error", "The server is unavailable. Please try again.")
+    return RedirectResponse("/admin/products", status_code=303)
+
+@app.get("/profile", response_class=HTMLResponse)
+async def profile(request: Request):
+    if await get_user(request) is None:
+        flash(request, "error", "Please log in to view your profile.")
+        return RedirectResponse("/login?next=/profile", status_code=303)
+    return await render(request, "profile.html")

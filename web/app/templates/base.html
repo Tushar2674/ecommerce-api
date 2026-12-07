@@ -8,19 +8,16 @@
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
 <body>
+  {% if user %}<input type="checkbox" id="menu-toggle" class="menu-toggle">{% endif %}
+
   <header class="site-header">
     <div class="container nav">
       <a class="brand" href="/">Shopyholic</a>
-                  <nav>
+      <nav>
         <a href="/shop">Shop</a>
         <a href="/cart">Cart <span id="cart-count" class="count">{{ cart_count|default(0) }}</span></a>
         {% if user %}
-          <a href="/orders">Orders</a>
-          {% if user.role == "admin" %}<a href="/admin">Admin</a>{% endif %}
-          <span class="who">{{ user.email }}</span>
-          <form method="post" action="/logout" class="inline">
-            <button class="link-btn" type="submit">Logout</button>
-          </form>
+          <label for="menu-toggle" class="avatar" title="Account">{{ user.email[0]|upper }}</label>
         {% else %}
           <a href="/login">Login</a>
           <a class="btn small" href="/register">Sign up</a>
@@ -28,6 +25,34 @@
       </nav>
     </div>
   </header>
+
+  {% if user %}
+  <label for="menu-toggle" class="drawer-overlay"></label>
+  <aside class="drawer">
+    <div class="drawer-head">
+      <div class="avatar big">{{ user.email[0]|upper }}</div>
+      <div>
+        <div class="drawer-email">{{ user.email }}</div>
+        <span class="badge {{ 'admin' if user.role == 'admin' else 'ok' }}">{{ user.role|capitalize }}</span>
+      </div>
+      <label for="menu-toggle" class="drawer-close">×</label>
+    </div>
+    <nav class="drawer-links">
+      <a href="/profile">My profile</a>
+      <a href="/orders">My orders</a>
+      <a href="/cart">Cart</a>
+      {% if user.role == "admin" %}
+      <div class="drawer-section">Admin</div>
+      <a href="/admin/products">Products</a>
+      <a href="/admin/categories">Categories</a>
+      <a href="/admin/audit">Audit log</a>
+      {% endif %}
+    </nav>
+    <form method="post" action="/logout" class="drawer-logout">
+      <button class="btn block" type="submit">Log out</button>
+    </form>
+  </aside>
+  {% endif %}
 
   <main class="container">
     {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.text }}</div>{% endif %}

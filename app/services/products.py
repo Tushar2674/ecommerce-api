@@ -34,6 +34,10 @@ def get_product(db: Session, product_id: int) -> Product:
         raise HTTPException(status_code=404, detail="Product not found")
     return product
 
+def get_product_admin(db: Session, product_id: int) -> Product:
+    """Like get_product, but also returns inactive products (admin use only)."""
+    return _get_or_404(db, product_id)
+
 
 def update_product(db: Session, product_id: int, data: ProductUpdate) -> Product:
     product = _get_or_404(db, product_id)
@@ -60,7 +64,6 @@ def delete_product(db: Session, product_id: int) -> None:
     db.commit()
     bump_products_version()
     db.refresh(product)
-    return product
 
 
 def list_products(
@@ -72,8 +75,11 @@ def list_products(
     sort: str,
     page: int,
     size: int,
+    include_inactive: bool = False,
 ) -> dict:
-    stmt = select(Product).where(Product.is_active.is_(True))
+    stmt = select(Product)
+    if not include_inactive:
+        stmt = stmt.where(Product.is_active.is_(True))
 
     if search is not None:
         stmt = stmt.where(Product.name.startswith(search, autoescape=True))
