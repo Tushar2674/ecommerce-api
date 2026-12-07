@@ -34,6 +34,7 @@ def get_product(db: Session, product_id: int) -> Product:
         raise HTTPException(status_code=404, detail="Product not found")
     return product
 
+
 def get_product_admin(db: Session, product_id: int) -> Product:
     """Like get_product, but also returns inactive products (admin use only)."""
     return _get_or_404(db, product_id)

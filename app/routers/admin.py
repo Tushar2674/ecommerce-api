@@ -23,6 +23,7 @@ def list_audit_logs(
 ):
     return audit_service.list_logs(db, entity, entity_id, user_id, page, size)
 
+
 @router.get("/products", response_model=ProductPage)
 def list_all_products(
     search: str | None = Query(default=None, min_length=1, max_length=100),
@@ -32,8 +33,15 @@ def list_all_products(
     db: Session = Depends(get_db),
 ):
     return product_service.list_products(
-        db, search=search, category_id=category_id, min_price=None, max_price=None,
-        sort="newest", page=page, size=size, include_inactive=True,
+        db,
+        search=search,
+        category_id=category_id,
+        min_price=None,
+        max_price=None,
+        sort="newest",
+        page=page,
+        size=size,
+        include_inactive=True,
     )
 
 
