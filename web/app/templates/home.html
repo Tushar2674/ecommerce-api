@@ -2,12 +2,30 @@
 
 {% block content %}
 <section class="hero">
-  <h1>Welcome to Shopyholic</h1>
-  <p><a class="btn" href="/shop" style="margin-top:16px">Browse products</a></p>
+  <h1>Shop smarter with Shopyholic</h1>
+  <p>Laptops, phones, watches and more, with an AI assistant to help you choose.</p>
+  <form class="hero-search" action="/shop" method="get">
+    <input type="search" name="q" placeholder="Search for laptops, phones, watches...">
+    <button class="btn light" type="submit">Search</button>
+  </form>
 </section>
 
-<section class="card">
-  <h2>System status</h2>
-  <div hx-get="/status" hx-trigger="load, every 30s">Checking...</div>
-</section>
+{% if categories %}
+<h2 class="section-title">Shop by category</h2>
+<div class="cat-row">
+  {% for c in categories %}
+  <a class="cat-card" href="/shop?category_id={{ c.id }}">{{ c.name }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if featured %}
+<h2 class="section-title">Top picks</h2>
+<div class="grid">
+  {% for p in featured %}
+    {% include "partials/product_card.html" %}
+  {% endfor %}
+</div>
+<p class="center"><a class="btn" href="/shop">View all products</a></p>
+{% endif %}
 {% endblock %}

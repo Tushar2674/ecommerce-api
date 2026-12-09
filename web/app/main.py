@@ -109,7 +109,27 @@ async def login_user(request: Request, email: str, password: str):
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    return await render(request, "home.html")
+    categories, featured = [], []
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            cat_resp = await client.get("/categories", headers=api_headers(request))
+            prod_resp = await client.get(
+                "/products",
+                params={"sort": "price_desc", "page": 1, "size": 8},
+                headers=api_headers(request),
+            )
+        if cat_resp.status_code == 200:
+            categories = cat_resp.json()
+        if prod_resp.status_code == 200:
+            featured = prod_resp.json()["items"]
+    except httpx.HTTPError:
+        pass  # show the page without the sections rather than failing
+    context = {
+        "categories": categories,
+        "featured": featured,
+        "cat_names": {c["id"]: c["name"] for c in categories},
+    }
+    return await render(request, "home.html", context)
 
 
 @app.get("/status", response_class=HTMLResponse)
@@ -859,6 +879,8 @@ async def admin_product_toggle(request: Request, product_id: int):
                 "stock": p["stock"],
                 "category_id": p["category_id"],
                 "is_active": not p["is_active"],
+                "image_url": p.get("image_url"),
+                "specs": p.get("specs"),
             }
             put = await client.put(
                 f"/products/{product_id}",
