@@ -1,13 +1,13 @@
 <article class="product">
-  <div class="thumb">
+  <a class="thumb" href="/product/{{ p.id }}">
     {% if p.image_url %}
       <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
     {% else %}
       <span class="thumb-letter">{{ p.name[0]|upper }}</span>
     {% endif %}
     <span class="chip">{{ cat_names.get(p.category_id, "") }}</span>
-  </div>
-  <h3>{{ p.name }}</h3>
+  </a>
+  <h3><a class="plain" href="/product/{{ p.id }}">{{ p.name }}</a></h3>
   <p class="desc">{{ (p.description or "")|truncate(70) }}</p>
   <div class="row">
     <span class="price">₹{{ "{:,.0f}".format(p.price|float) }}</span>

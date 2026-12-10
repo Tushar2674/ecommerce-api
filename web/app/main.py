@@ -218,6 +218,37 @@ async def shop(
         )
     return await render(request, "shop.html", context)
 
+@app.get("/product/{product_id}", response_class=HTMLResponse)
+async def product_detail(request: Request, product_id: int):
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.get(
+                f"/products/{product_id}", headers=api_headers(request)
+            )
+            if resp.status_code != 200 or not resp.json()["is_active"]:
+                flash(request, "error", "That product is not available.")
+                return RedirectResponse("/shop", status_code=303)
+            product = resp.json()
+            cat_resp = await client.get("/categories", headers=api_headers(request))
+            related_resp = await client.get(
+                "/products",
+                params={"category_id": product["category_id"], "size": 5},
+                headers=api_headers(request),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "The shop is unavailable right now.")
+        return RedirectResponse("/shop", status_code=303)
+
+    categories = cat_resp.json() if cat_resp.status_code == 200 else []
+    related = []
+    if related_resp.status_code == 200:
+        related = [p for p in related_resp.json()["items"] if p["id"] != product_id][:4]
+    context = {
+        "p": product,
+        "related": related,
+        "cat_names": {c["id"]: c["name"] for c in categories},
+    }
+    return await render(request, "admin/products.html", context)
 
 # ---------- authentication ----------
 

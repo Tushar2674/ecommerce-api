@@ -1,56 +1,43 @@
 {% extends "base.html" %}
-{% block title %}Admin · Products{% endblock %}
+{% block title %}{{ p.name }} · Shopyholic{% endblock %}
 
 {% block content %}
-<h1>Admin</h1>
-{% include "admin/_tabs.html" %}
-<p><a class="btn" href="/admin/products/new">+ New product</a></p>
-{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+<p class="muted"><a href="/shop">Shop</a> / {{ cat_names.get(p.category_id, "") }}</p>
 
-<table class="table">
-  <thead>
-    <tr>
-      <th>ID</th><th>Name</th><th>Category</th><th>Price</th>
-      <th>Stock</th><th>Status</th><th></th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for p in items %}
-    <tr>
-      <td>{{ p.id }}</td>
-      <td>{{ p.name }}</td>
-      <td>{{ cat_names.get(p.category_id, "") }}</td>
-      <td>₹{{ p.price }}</td>
-      <td>{{ p.stock }}</td>
-      <td>
-        <span class="badge {{ 'ok' if p.is_active else 'bad' }}">
-          {{ "Active" if p.is_active else "Inactive" }}
-        </span>
-      </td>
-      <td class="actions">
-        <a href="/admin/products/{{ p.id }}/edit">Edit</a>
-        <form method="post" action="/admin/products/{{ p.id }}/toggle" class="inline">
-          <button class="link-btn" type="submit">
-            {{ "Deactivate" if p.is_active else "Activate" }}
-          </button>
-        </form>
-        {% if p.is_active %}
-        <form method="post" action="/admin/products/{{ p.id }}/delete" class="inline"
-              onsubmit="return confirm('Delete this product?')">
-          <button class="link-btn danger-text" type="submit">Delete</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
+<section class="detail">
+  <div class="detail-img">
+    {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}">{% endif %}
+  </div>
+  <div class="detail-info">
+    <span class="chip">{{ cat_names.get(p.category_id, "") }}</span>
+    <h1>{{ p.name }}</h1>
+    <div class="detail-price">₹{{ "{:,.0f}".format(p.price|float) }}</div>
+    <p class="muted">{% if p.stock > 0 %}In stock ({{ p.stock }} left){% else %}Out of stock{% endif %}</p>
+    <p>{{ p.description }}</p>
+    {% if p.stock > 0 %}
+    <button class="btn" hx-post="/cart/add" hx-vals='{"product_id": {{ p.id }}}'
+            hx-target="this" hx-swap="outerHTML">Add to cart</button>
     {% else %}
-    <tr><td colspan="7" class="muted">No products yet.</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
+    <button class="btn" disabled>Out of stock</button>
+    {% endif %}
+  </div>
+</section>
 
-<nav class="pager">
-  {% if page > 1 %}<a class="btn" href="/admin/products?page={{ page - 1 }}">Previous</a>{% endif %}
-  <span>Page {{ page }} of {{ pages }}</span>
-  {% if page < pages %}<a class="btn" href="/admin/products?page={{ page + 1 }}">Next</a>{% endif %}
-</nav>
+{% if p.specs %}
+<h2 class="section-title">Specifications</h2>
+<table class="table specs">
+  {% for key, value in p.specs.items() %}
+  <tr><th>{{ key }}</th><td>{{ value }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if related %}
+<h2 class="section-title">You may also like</h2>
+<div class="grid">
+  {% for p in related %}
+    {% include "partials/product_card.html" %}
+  {% endfor %}
+</div>
+{% endif %}
 {% endblock %}
