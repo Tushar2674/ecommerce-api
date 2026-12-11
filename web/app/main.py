@@ -320,6 +320,100 @@ async def register_submit(
         request, "register.html", {"error": error, "email": email}, status_code=400
     )
 
+@app.get("/login/otp", response_class=HTMLResponse)
+async def otp_request_page(
+    request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"
+):
+    return await render(
+        request, "otp_request.html", {"next_url": next_url, "error": None, "email": ""}
+    )
+
+
+@app.post("/login/otp", response_class=HTMLResponse)
+async def otp_request_submit(
+    request: Request,
+    email: Annotated[str, Form()],
+    next_url: Annotated[str, Form(alias="next")] = "/shop",
+):
+    email = email.strip()
+    error = None
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
+            resp = await client.post(
+                "/auth/otp/request",
+                json={"email": email},
+                headers=api_headers(request),
+            )
+        if resp.status_code == 202:
+            request.session["otp_email"] = email
+            return RedirectResponse(
+                f"/login/otp/verify?{urlencode({'next': safe_next(next_url)})}",
+                status_code=303,
+            )
+        if resp.status_code == 422:
+            error = "Please enter a valid email address."
+        elif resp.status_code == 429:
+            error = "Too many requests. Please wait a few minutes and try again."
+        else:
+            error = api_error(resp, "Could not send the code. Please try again.")
+    except httpx.HTTPError:
+        error = "The server is unavailable. Please try again."
+    return await render(
+        request,
+        "otp_request.html",
+        {"next_url": next_url, "error": error, "email": email},
+        status_code=400,
+    )
+
+
+@app.get("/login/otp/verify", response_class=HTMLResponse)
+async def otp_verify_page(
+    request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"
+):
+    email = request.session.get("otp_email")
+    if not email:
+        return RedirectResponse("/login/otp", status_code=303)
+    return await render(
+        request, "otp_verify.html", {"next_url": next_url, "error": None, "email": email}
+    )
+
+
+@app.post("/login/otp/verify", response_class=HTMLResponse)
+async def otp_verify_submit(
+    request: Request,
+    code: Annotated[str, Form()],
+    next_url: Annotated[str, Form(alias="next")] = "/shop",
+):
+    email = request.session.get("otp_email")
+    if not email:
+        return RedirectResponse("/login/otp", status_code=303)
+    error = None
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
+            resp = await client.post(
+                "/auth/otp/verify",
+                json={"email": email, "code": code.strip()},
+                headers=api_headers(request),
+            )
+        if resp.status_code == 200:
+            request.session.pop("otp_email", None)
+            response = RedirectResponse(safe_next(next_url), status_code=303)
+            set_login_cookie(response, resp.json()["access_token"])
+            return response
+        if resp.status_code == 422:
+            error = "Enter the 6-digit code from your email."
+        elif resp.status_code == 429:
+            error = "Too many attempts. Please wait a minute and try again."
+        else:
+            error = api_error(resp, "Invalid or expired code.")
+    except httpx.HTTPError:
+        error = "The server is unavailable. Please try again."
+    return await render(
+        request,
+        "otp_verify.html",
+        {"next_url": next_url, "error": error, "email": email},
+        status_code=400,
+    )
 
 @app.post("/logout")
 async def logout():
