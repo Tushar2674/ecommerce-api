@@ -4,5 +4,6 @@ from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.user import User
+from app.models.otp_code import OtpCode
 
-__all__ = ["AuditLog", "Category", "Order", "OrderItem", "Product", "User"]
+__all__ = ["AuditLog", "Category", "Order", "OrderItem", "Product", "User","OtpCode"]

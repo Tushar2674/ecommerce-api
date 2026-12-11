@@ -8,6 +8,12 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     rate_limit_enabled: bool = True
+    brevo_api_key: str = ""
+    mail_from: str = ""
+    mail_from_name: str = "Shopyholic"
+    otp_ttl_minutes: int = 10
+    otp_max_attempts: int = 5
+    otp_max_requests_per_10min: int = 3
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

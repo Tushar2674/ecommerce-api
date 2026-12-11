@@ -581,7 +581,7 @@ async def load_categories(request: Request) -> list:
     return resp.json() if resp.status_code == 200 else []
 
 
-def product_payload(name, description, price, stock, category_id):
+def product_payload(name, description, price, stock, category_id, image_url=""):
     try:
         payload = {
             "name": name.strip(),
@@ -589,6 +589,7 @@ def product_payload(name, description, price, stock, category_id):
             "price": price.strip(),
             "stock": int(stock or 0),
             "category_id": int(category_id),
+            "image_url": image_url.strip() or None,
         }
     except ValueError:
         return None, "Stock and category must be whole numbers."
@@ -642,6 +643,7 @@ async def admin_product_new(request: Request):
         "price": "",
         "stock": "0",
         "category_id": "",
+        "image_url": "",
     }
     context = {
         "tab": "products",
@@ -718,6 +720,7 @@ async def admin_product_edit(request: Request, product_id: int):
         "stock": p["stock"],
         "category_id": p["category_id"],
         "is_active": p["is_active"],
+        "image_url": p.get("image_url") or "",
     }
     context = {
         "tab": "products",
@@ -759,6 +762,13 @@ async def admin_product_update(
         payload["is_active"] = bool(is_active)
         try:
             async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+                current = await client.get(
+                    f"/admin/products/{product_id}",
+                    headers=api_headers(request, token),
+                )
+                payload["specs"] = (
+                    current.json().get("specs") if current.status_code == 200 else None
+                )
                 resp = await client.put(
                     f"/products/{product_id}",
                     json=payload,
