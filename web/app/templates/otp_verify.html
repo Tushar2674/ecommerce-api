@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Enter code · Shopyholic{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <h2>Enter your code</h2>
+  <p class="muted">We sent a 6-digit code to <b>{{ email }}</b>. It expires in 10 minutes.</p>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login/otp/verify">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <label>Code
+      <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+             autocomplete="one-time-code" required autofocus>
+    </label>
+    <button class="btn" type="submit">Log in</button>
+  </form>
+  <p class="muted"><a href="/login/otp">Send a new code</a> · <a href="/login">Use password instead</a></p>
+</section>
+{% endblock %}

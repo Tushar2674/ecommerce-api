@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Secure payment · Shopyholic{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <h2>Complete your payment</h2>
+  <p class="muted">The secure Razorpay window should open now.</p>
+  <button class="btn block" id="pay-btn" type="button">Open payment window</button>
+  <p id="pay-error" class="alert" style="display:none"></p>
+  <p class="muted"><a href="/pay/{{ order_id }}">Back</a></p>
+</section>
+
+<form id="verify-form" method="post" action="/pay/{{ order_id }}/verify">
+  <input type="hidden" name="razorpay_order_id" id="f-order">
+  <input type="hidden" name="razorpay_payment_id" id="f-payment">
+  <input type="hidden" name="razorpay_signature" id="f-signature">
+</form>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script id="pay-data" type="application/json">
+  {{ {"key": key_id, "amount": amount, "currency": currency,
+      "order_id": razorpay_order_id, "email": user.email,
+      "description": "Order #" ~ order_id}|tojson }}
+</script>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  const data = JSON.parse(document.getElementById("pay-data").textContent);
+
+  const rzp = new Razorpay({
+    key: data.key,
+    amount: data.amount,
+    currency: data.currency,
+    name: "Shopyholic",
+    description: data.description,
+    order_id: data.order_id,
+    prefill: { email: data.email },
+    theme: { color: "#5b4bdb" },
+    handler: function (resp) {
+      document.getElementById("f-order").value = resp.razorpay_order_id;
+      document.getElementById("f-payment").value = resp.razorpay_payment_id;
+      document.getElementById("f-signature").value = resp.razorpay_signature;
+      document.getElementById("verify-form").submit();
+    }
+  });
+
+  rzp.on("payment.failed", function (r) {
+    const el = document.getElementById("pay-error");
+    el.textContent = "Payment failed: " + r.error.description + ". You can try again.";
+    el.style.display = "block";
+  });
+
+  document.getElementById("pay-btn").onclick = function () { rzp.open(); };
+  rzp.open();
+</script>
+{% endblock %}

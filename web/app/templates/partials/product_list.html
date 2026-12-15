@@ -5,21 +5,8 @@
 {% else %}
 <p class="muted">{{ total }} product{{ "" if total == 1 else "s" }}</p>
 <div class="grid">
-  {% for p in items %}
-  <article class="product">
-    <div class="thumb"><span class="chip">{{ cat_names.get(p.category_id, "") }}</span>{{ p.name[0]|upper }}</div>
-    <h3>{{ p.name }}</h3>
-    <p class="desc">{{ (p.description or "")|truncate(70) }}</p>
-    <div class="row">
-      <span class="price">₹{{ p.price }}</span>
-          {% if p.stock > 0 %}
-    <button class="btn small-btn" hx-post="/cart/add" hx-vals='{"product_id": {{ p.id }}}'
-            hx-target="this" hx-swap="outerHTML">Add to cart</button>
-    {% else %}
-    <button class="btn small-btn" disabled>Out of stock</button>
-    {% endif %}
-    </div>
-  </article>
+    {% for p in items %}
+    {% include "partials/product_card.html" %}
   {% endfor %}
 </div>
 

@@ -10,6 +10,8 @@ class ProductCreate(BaseModel):
     price: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     stock: int = Field(default=0, ge=0)
     category_id: int
+    image_url: str | None = Field(default=None, max_length=500)
+    specs: dict | None = None
 
 
 class ProductUpdate(BaseModel):
@@ -19,6 +21,8 @@ class ProductUpdate(BaseModel):
     stock: int = Field(default=None, ge=0)
     category_id: int
     is_active: bool
+    image_url: str | None = Field(default=None, max_length=500)
+    specs: dict | None = None
 
 
 class ProductOut(BaseModel):
@@ -30,6 +34,8 @@ class ProductOut(BaseModel):
     stock: int
     category_id: int
     is_active: bool
+    image_url: str | None
+    specs: dict | None
     created_at: datetime
     updated_at: datetime
 

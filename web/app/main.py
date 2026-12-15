@@ -109,7 +109,27 @@ async def login_user(request: Request, email: str, password: str):
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    return await render(request, "home.html")
+    categories, featured = [], []
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            cat_resp = await client.get("/categories", headers=api_headers(request))
+            prod_resp = await client.get(
+                "/products",
+                params={"sort": "price_desc", "page": 1, "size": 8},
+                headers=api_headers(request),
+            )
+        if cat_resp.status_code == 200:
+            categories = cat_resp.json()
+        if prod_resp.status_code == 200:
+            featured = prod_resp.json()["items"]
+    except httpx.HTTPError:
+        pass  # show the page without the sections rather than failing
+    context = {
+        "categories": categories,
+        "featured": featured,
+        "cat_names": {c["id"]: c["name"] for c in categories},
+    }
+    return await render(request, "home.html", context)
 
 
 @app.get("/status", response_class=HTMLResponse)
@@ -199,6 +219,39 @@ async def shop(
     return await render(request, "shop.html", context)
 
 
+@app.get("/product/{product_id}", response_class=HTMLResponse)
+async def product_detail(request: Request, product_id: int):
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.get(
+                f"/products/{product_id}", headers=api_headers(request)
+            )
+            if resp.status_code != 200 or not resp.json()["is_active"]:
+                flash(request, "error", "That product is not available.")
+                return RedirectResponse("/shop", status_code=303)
+            product = resp.json()
+            cat_resp = await client.get("/categories", headers=api_headers(request))
+            related_resp = await client.get(
+                "/products",
+                params={"category_id": product["category_id"], "size": 5},
+                headers=api_headers(request),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "The shop is unavailable right now.")
+        return RedirectResponse("/shop", status_code=303)
+
+    categories = cat_resp.json() if cat_resp.status_code == 200 else []
+    related = []
+    if related_resp.status_code == 200:
+        related = [p for p in related_resp.json()["items"] if p["id"] != product_id][:4]
+    context = {
+        "p": product,
+        "related": related,
+        "cat_names": {c["id"]: c["name"] for c in categories},
+    }
+    return await render(request, "admin/products.html", context)
+
+
 # ---------- authentication ----------
 
 
@@ -267,6 +320,104 @@ async def register_submit(
         error = "The server is unavailable. Please try again."
     return await render(
         request, "register.html", {"error": error, "email": email}, status_code=400
+    )
+
+
+@app.get("/login/otp", response_class=HTMLResponse)
+async def otp_request_page(
+    request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"
+):
+    return await render(
+        request, "otp_request.html", {"next_url": next_url, "error": None, "email": ""}
+    )
+
+
+@app.post("/login/otp", response_class=HTMLResponse)
+async def otp_request_submit(
+    request: Request,
+    email: Annotated[str, Form()],
+    next_url: Annotated[str, Form(alias="next")] = "/shop",
+):
+    email = email.strip()
+    error = None
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
+            resp = await client.post(
+                "/auth/otp/request",
+                json={"email": email},
+                headers=api_headers(request),
+            )
+        if resp.status_code == 202:
+            request.session["otp_email"] = email
+            return RedirectResponse(
+                f"/login/otp/verify?{urlencode({'next': safe_next(next_url)})}",
+                status_code=303,
+            )
+        if resp.status_code == 422:
+            error = "Please enter a valid email address."
+        elif resp.status_code == 429:
+            error = "Too many requests. Please wait a few minutes and try again."
+        else:
+            error = api_error(resp, "Could not send the code. Please try again.")
+    except httpx.HTTPError:
+        error = "The server is unavailable. Please try again."
+    return await render(
+        request,
+        "otp_request.html",
+        {"next_url": next_url, "error": error, "email": email},
+        status_code=400,
+    )
+
+
+@app.get("/login/otp/verify", response_class=HTMLResponse)
+async def otp_verify_page(
+    request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"
+):
+    email = request.session.get("otp_email")
+    if not email:
+        return RedirectResponse("/login/otp", status_code=303)
+    return await render(
+        request,
+        "otp_verify.html",
+        {"next_url": next_url, "error": None, "email": email},
+    )
+
+
+@app.post("/login/otp/verify", response_class=HTMLResponse)
+async def otp_verify_submit(
+    request: Request,
+    code: Annotated[str, Form()],
+    next_url: Annotated[str, Form(alias="next")] = "/shop",
+):
+    email = request.session.get("otp_email")
+    if not email:
+        return RedirectResponse("/login/otp", status_code=303)
+    error = None
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
+            resp = await client.post(
+                "/auth/otp/verify",
+                json={"email": email, "code": code.strip()},
+                headers=api_headers(request),
+            )
+        if resp.status_code == 200:
+            request.session.pop("otp_email", None)
+            response = RedirectResponse(safe_next(next_url), status_code=303)
+            set_login_cookie(response, resp.json()["access_token"])
+            return response
+        if resp.status_code == 422:
+            error = "Enter the 6-digit code from your email."
+        elif resp.status_code == 429:
+            error = "Too many attempts. Please wait a minute and try again."
+        else:
+            error = api_error(resp, "Invalid or expired code.")
+    except httpx.HTTPError:
+        error = "The server is unavailable. Please try again."
+    return await render(
+        request,
+        "otp_verify.html",
+        {"next_url": next_url, "error": error, "email": email},
+        status_code=400,
     )
 
 
@@ -427,8 +578,7 @@ async def checkout(request: Request):
 
     if resp.status_code == 201:
         save_cart(request, {})
-        flash(request, "ok", f"Order #{resp.json()['id']} placed. Thank you!")
-        return RedirectResponse("/orders", status_code=303)
+        return RedirectResponse(f"/pay/{resp.json()['id']}", status_code=303)
 
     flash(
         request,
@@ -504,6 +654,115 @@ async def cancel_order(request: Request, order_id: int):
     return RedirectResponse("/orders", status_code=303)
 
 
+# ---------- payment ----------
+
+
+async def get_my_order(request: Request, token: str, order_id: int):
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.get(
+                "/orders",
+                params={"page": 1, "size": 50},
+                headers=api_headers(request, token),
+            )
+        if resp.status_code == 200:
+            return next((o for o in resp.json() if o["id"] == order_id), None)
+    except httpx.HTTPError:
+        pass
+    return None
+
+
+@app.get("/pay/{order_id}", response_class=HTMLResponse)
+async def pay_page(request: Request, order_id: int):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse(f"/login?next=/pay/{order_id}", status_code=303)
+    order = await get_my_order(request, token, order_id)
+    if order is None or order["status"] != "pending":
+        flash(request, "error", "That order is not waiting for payment.")
+        return RedirectResponse("/orders", status_code=303)
+    return await render(request, "pay.html", {"order": order})
+
+
+@app.get("/pay/{order_id}/online", response_class=HTMLResponse)
+async def pay_online(request: Request, order_id: int):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse(f"/login?next=/pay/{order_id}", status_code=303)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=20) as client:
+            resp = await client.post(
+                "/payments/razorpay/create",
+                json={"order_id": order_id},
+                headers=api_headers(request, token),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "The server is unavailable. Please try again.")
+        return RedirectResponse(f"/pay/{order_id}", status_code=303)
+    if resp.status_code != 200:
+        flash(request, "error", api_error(resp, "Could not start the payment."))
+        return RedirectResponse(f"/pay/{order_id}", status_code=303)
+    return await render(request, "pay_online.html", resp.json())
+
+
+@app.post("/pay/{order_id}/verify")
+async def pay_verify(
+    request: Request,
+    order_id: int,
+    razorpay_order_id: Annotated[str, Form()],
+    razorpay_payment_id: Annotated[str, Form()],
+    razorpay_signature: Annotated[str, Form()],
+):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse("/login?next=/orders", status_code=303)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
+            resp = await client.post(
+                "/payments/razorpay/verify",
+                json={
+                    "razorpay_order_id": razorpay_order_id,
+                    "razorpay_payment_id": razorpay_payment_id,
+                    "razorpay_signature": razorpay_signature,
+                },
+                headers=api_headers(request, token),
+            )
+    except httpx.HTTPError:
+        flash(
+            request,
+            "error",
+            "Payment received but we could not confirm it yet. Check your orders shortly.",
+        )
+        return RedirectResponse("/orders", status_code=303)
+    if resp.status_code == 200:
+        flash(request, "ok", f"Payment successful. Order #{order_id} is confirmed.")
+    else:
+        flash(request, "error", api_error(resp, "Payment could not be verified."))
+    return RedirectResponse("/orders", status_code=303)
+
+
+@app.post("/pay/{order_id}/cod")
+async def pay_cod(request: Request, order_id: int):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse("/login?next=/orders", status_code=303)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.post(
+                "/payments/cod",
+                json={"order_id": order_id},
+                headers=api_headers(request, token),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "The server is unavailable. Please try again.")
+        return RedirectResponse(f"/pay/{order_id}", status_code=303)
+    if resp.status_code == 200:
+        flash(request, "ok", f"Order #{order_id} placed. Pay cash on delivery.")
+        return RedirectResponse("/orders", status_code=303)
+    flash(request, "error", api_error(resp, "Could not place the order."))
+    return RedirectResponse(f"/pay/{order_id}", status_code=303)
+
+
 # ---------- admin ----------
 
 
@@ -530,7 +789,7 @@ async def load_categories(request: Request) -> list:
     return resp.json() if resp.status_code == 200 else []
 
 
-def product_payload(name, description, price, stock, category_id):
+def product_payload(name, description, price, stock, category_id, image_url=""):
     try:
         payload = {
             "name": name.strip(),
@@ -538,6 +797,7 @@ def product_payload(name, description, price, stock, category_id):
             "price": price.strip(),
             "stock": int(stock or 0),
             "category_id": int(category_id),
+            "image_url": image_url.strip() or None,
         }
     except ValueError:
         return None, "Stock and category must be whole numbers."
@@ -591,6 +851,7 @@ async def admin_product_new(request: Request):
         "price": "",
         "stock": "0",
         "category_id": "",
+        "image_url": "",
     }
     context = {
         "tab": "products",
@@ -667,6 +928,7 @@ async def admin_product_edit(request: Request, product_id: int):
         "stock": p["stock"],
         "category_id": p["category_id"],
         "is_active": p["is_active"],
+        "image_url": p.get("image_url") or "",
     }
     context = {
         "tab": "products",
@@ -708,6 +970,13 @@ async def admin_product_update(
         payload["is_active"] = bool(is_active)
         try:
             async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+                current = await client.get(
+                    f"/admin/products/{product_id}",
+                    headers=api_headers(request, token),
+                )
+                payload["specs"] = (
+                    current.json().get("specs") if current.status_code == 200 else None
+                )
                 resp = await client.put(
                     f"/products/{product_id}",
                     json=payload,
@@ -859,6 +1128,8 @@ async def admin_product_toggle(request: Request, product_id: int):
                 "stock": p["stock"],
                 "category_id": p["category_id"],
                 "is_active": not p["is_active"],
+                "image_url": p.get("image_url"),
+                "specs": p.get("specs"),
             }
             put = await client.put(
                 f"/products/{product_id}",
