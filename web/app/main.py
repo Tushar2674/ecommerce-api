@@ -249,7 +249,7 @@ async def product_detail(request: Request, product_id: int):
         "related": related,
         "cat_names": {c["id"]: c["name"] for c in categories},
     }
-    return await render(request, "admin/products.html", context)
+    return await render(request, "product.html", context)
 
 
 # ---------- authentication ----------

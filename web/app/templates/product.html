@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · Shopyholic{% endblock %}
+
+{% block content %}
+<p class="muted"><a href="/shop">Shop</a> / {{ cat_names.get(p.category_id, "") }}</p>
+
+<section class="detail">
+  <div class="detail-img">
+    {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}">{% endif %}
+  </div>
+  <div class="detail-info">
+    <span class="chip">{{ cat_names.get(p.category_id, "") }}</span>
+    <h1>{{ p.name }}</h1>
+    <div class="detail-price">₹{{ "{:,.0f}".format(p.price|float) }}</div>
+    <p class="muted">{% if p.stock > 0 %}In stock ({{ p.stock }} left){% else %}Out of stock{% endif %}</p>
+    <p>{{ p.description }}</p>
+    {% if p.stock > 0 %}
+    <button class="btn" hx-post="/cart/add" hx-vals='{"product_id": {{ p.id }}}'
+            hx-target="this" hx-swap="outerHTML">Add to cart</button>
+    {% else %}
+    <button class="btn" disabled>Out of stock</button>
+    {% endif %}
+  </div>
+</section>
+
+{% if p.specs %}
+<h2 class="section-title">Specifications</h2>
+<table class="table specs">
+  {% for key, value in p.specs.items() %}
+  <tr><th>{{ key }}</th><td>{{ value }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if related %}
+<h2 class="section-title">You may also like</h2>
+<div class="grid">
+  {% for p in related %}
+    {% include "partials/product_card.html" %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
