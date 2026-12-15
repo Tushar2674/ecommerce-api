@@ -17,21 +17,28 @@
         <div class="muted">{{ o.created_at[:16]|replace("T", " ") }}</div>
       </div>
       <div>
-        <span class="badge {{ 'bad' if o.status == 'cancelled' else 'ok' }}">{{ o.status|capitalize }}</span>
-        <strong class="price">₹{{ o.total_amount }}</strong>
+        <span class="badge {{ 'bad' if o.status == 'cancelled' else ('pending' if o.status == 'pending' else 'ok') }}">
+          {{ "Awaiting payment" if o.status == "pending" else o.status|capitalize }}
+        </span>
+        <strong class="price">₹{{ "{:,.2f}".format(o.total_amount|float) }}</strong>
       </div>
     </div>
+
     <ul class="lines">
       {% for it in o["items"] %}
       <li>{{ names.get(it.product_id, "Product #" ~ it.product_id) }} × {{ it.quantity }}
-          <span class="muted">· ₹{{ it.unit_price }} each</span></li>
+          <span class="muted">· ₹{{ "{:,.2f}".format(it.unit_price|float) }} each</span></li>
       {% endfor %}
     </ul>
-    {% if o.status != "cancelled" %}
-    <form method="post" action="/orders/{{ o.id }}/cancel"
-          onsubmit="return confirm('Cancel this order?')">
-      <button class="btn danger" type="submit">Cancel order</button>
-    </form>
+
+    {% if o.status == "pending" %}
+    <div class="order-actions">
+      <a class="btn" href="/pay/{{ o.id }}">Pay now</a>
+      <form method="post" action="/orders/{{ o.id }}/cancel" class="inline"
+            onsubmit="return confirm('Cancel this order?')">
+        <button class="btn danger" type="submit">Cancel order</button>
+      </form>
+    </div>
     {% endif %}
   </section>
   {% endfor %}

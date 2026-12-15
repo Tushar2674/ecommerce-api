@@ -183,3 +183,7 @@ a.thumb { text-decoration: none; }
 .specs th { width: 200px; color: var(--muted); font-weight: 600; background: #fafafd; }
 @media (max-width: 700px) { .detail { grid-template-columns: 1fr; } }
 .form-preview { max-width: 160px; border: 1px solid var(--border); border-radius: 8px; margin: -6px 0 14px; display: block; }
+.btn.light-outline { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+.btn.light-outline:hover { background: #ecebfb; }
+.badge.pending { background: #fff4de; color: #b26a00; }
+.order-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

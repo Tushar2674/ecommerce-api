@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Pay · Shopyholic{% endblock %}
+
+{% block content %}
+<section class="auth-card wide">
+  <h2>Order #{{ order.id }}</h2>
+  <p class="muted">{{ order["items"]|length }} item(s)</p>
+  <p class="detail-price">₹{{ "{:,.2f}".format(order.total_amount|float) }}</p>
+
+  <a class="btn block" href="/pay/{{ order.id }}/online">Pay online (UPI, card, netbanking)</a>
+  <form method="post" action="/pay/{{ order.id }}/cod" style="margin-top:12px">
+    <button class="btn block light-outline" type="submit">Cash on Delivery</button>
+  </form>
+  <p class="muted" style="margin-top:16px">Your items are reserved while you decide. You can also pay later from My orders.</p>
+</section>
+{% endblock %}

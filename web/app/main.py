@@ -572,8 +572,7 @@ async def checkout(request: Request):
 
     if resp.status_code == 201:
         save_cart(request, {})
-        flash(request, "ok", f"Order #{resp.json()['id']} placed. Thank you!")
-        return RedirectResponse("/orders", status_code=303)
+        return RedirectResponse(f"/pay/{resp.json()['id']}", status_code=303)
 
     flash(
         request,
@@ -648,6 +647,109 @@ async def cancel_order(request: Request, order_id: int):
         flash(request, "error", api_error(resp, "Could not cancel this order."))
     return RedirectResponse("/orders", status_code=303)
 
+# ---------- payment ----------
+
+
+async def get_my_order(request: Request, token: str, order_id: int):
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.get(
+                "/orders",
+                params={"page": 1, "size": 50},
+                headers=api_headers(request, token),
+            )
+        if resp.status_code == 200:
+            return next((o for o in resp.json() if o["id"] == order_id), None)
+    except httpx.HTTPError:
+        pass
+    return None
+
+
+@app.get("/pay/{order_id}", response_class=HTMLResponse)
+async def pay_page(request: Request, order_id: int):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse(f"/login?next=/pay/{order_id}", status_code=303)
+    order = await get_my_order(request, token, order_id)
+    if order is None or order["status"] != "pending":
+        flash(request, "error", "That order is not waiting for payment.")
+        return RedirectResponse("/orders", status_code=303)
+    return await render(request, "pay.html", {"order": order})
+
+
+@app.get("/pay/{order_id}/online", response_class=HTMLResponse)
+async def pay_online(request: Request, order_id: int):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse(f"/login?next=/pay/{order_id}", status_code=303)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=20) as client:
+            resp = await client.post(
+                "/payments/razorpay/create",
+                json={"order_id": order_id},
+                headers=api_headers(request, token),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "The server is unavailable. Please try again.")
+        return RedirectResponse(f"/pay/{order_id}", status_code=303)
+    if resp.status_code != 200:
+        flash(request, "error", api_error(resp, "Could not start the payment."))
+        return RedirectResponse(f"/pay/{order_id}", status_code=303)
+    return await render(request, "pay_online.html", resp.json())
+
+
+@app.post("/pay/{order_id}/verify")
+async def pay_verify(
+    request: Request,
+    order_id: int,
+    razorpay_order_id: Annotated[str, Form()],
+    razorpay_payment_id: Annotated[str, Form()],
+    razorpay_signature: Annotated[str, Form()],
+):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse("/login?next=/orders", status_code=303)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=15) as client:
+            resp = await client.post(
+                "/payments/razorpay/verify",
+                json={
+                    "razorpay_order_id": razorpay_order_id,
+                    "razorpay_payment_id": razorpay_payment_id,
+                    "razorpay_signature": razorpay_signature,
+                },
+                headers=api_headers(request, token),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "Payment received but we could not confirm it yet. Check your orders shortly.")
+        return RedirectResponse("/orders", status_code=303)
+    if resp.status_code == 200:
+        flash(request, "ok", f"Payment successful. Order #{order_id} is confirmed.")
+    else:
+        flash(request, "error", api_error(resp, "Payment could not be verified."))
+    return RedirectResponse("/orders", status_code=303)
+
+
+@app.post("/pay/{order_id}/cod")
+async def pay_cod(request: Request, order_id: int):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return RedirectResponse("/login?next=/orders", status_code=303)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=10) as client:
+            resp = await client.post(
+                "/payments/cod",
+                json={"order_id": order_id},
+                headers=api_headers(request, token),
+            )
+    except httpx.HTTPError:
+        flash(request, "error", "The server is unavailable. Please try again.")
+        return RedirectResponse(f"/pay/{order_id}", status_code=303)
+    if resp.status_code == 200:
+        flash(request, "ok", f"Order #{order_id} placed. Pay cash on delivery.")
+        return RedirectResponse("/orders", status_code=303)
+    flash(request, "error", api_error(resp, "Could not place the order."))
+    return RedirectResponse(f"/pay/{order_id}", status_code=303)
 
 # ---------- admin ----------
 
