@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_current_user, get_db
 from app.models.user import User
-from app.schemas.payment import PaymentOut, PaymentStart, RazorpayOrderOut, RazorpayVerify
+from app.schemas.payment import (
+    PaymentOut,
+    PaymentStart,
+    RazorpayOrderOut,
+    RazorpayVerify,
+)
 from app.services import payments as payment_service
 
 router = APIRouter(prefix="/payments", tags=["payments"])
@@ -28,7 +33,11 @@ def razorpay_verify(
     user: User = Depends(get_current_user),
 ):
     payment = payment_service.verify_checkout(
-        db, user, data.razorpay_order_id, data.razorpay_payment_id, data.razorpay_signature
+        db,
+        user,
+        data.razorpay_order_id,
+        data.razorpay_payment_id,
+        data.razorpay_signature,
     )
     return {"order_id": payment.order_id, "status": payment.status}
 

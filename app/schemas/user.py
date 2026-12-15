@@ -21,6 +21,7 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
+
 class OtpRequest(BaseModel):
     email: EmailStr
 

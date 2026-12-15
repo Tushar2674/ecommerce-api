@@ -1,4 +1,5 @@
 """Seed demo products (with real images and specs) from DummyJSON. Safe to re-run."""
+
 import httpx
 
 from app.db.session import SessionLocal

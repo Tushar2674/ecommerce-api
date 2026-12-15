@@ -33,14 +33,20 @@ def request_otp(db: Session, email: str) -> None:
     recent = db.scalar(
         select(func.count())
         .select_from(OtpCode)
-        .where(OtpCode.email == email, OtpCode.created_at >= now - timedelta(minutes=10))
+        .where(
+            OtpCode.email == email, OtpCode.created_at >= now - timedelta(minutes=10)
+        )
     )
     if recent >= settings.otp_max_requests_per_10min:
-        raise HTTPException(429, "Too many codes requested. Try again in a few minutes.")
+        raise HTTPException(
+            429, "Too many codes requested. Try again in a few minutes."
+        )
 
     # Only the newest code may work: cancel any earlier unused ones.
     db.execute(
-        update(OtpCode).where(OtpCode.email == email, OtpCode.used.is_(False)).values(used=True)
+        update(OtpCode)
+        .where(OtpCode.email == email, OtpCode.used.is_(False))
+        .values(used=True)
     )
 
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -75,7 +81,11 @@ def verify_otp(db: Session, email: str, code: str) -> User:
         .where(OtpCode.email == email, OtpCode.used.is_(False))
         .order_by(OtpCode.id.desc())
     )
-    if row is None or row.expires_at < _now() or row.attempts >= settings.otp_max_attempts:
+    if (
+        row is None
+        or row.expires_at < _now()
+        or row.attempts >= settings.otp_max_attempts
+    ):
         raise invalid
 
     # Count the attempt before checking, so wrong guesses are always recorded.
@@ -96,6 +106,8 @@ def verify_otp(db: Session, email: str, code: str) -> User:
         db.add(user)
         db.flush()  # assigns user.id before we log it
 
-    db.add(AuditLog(user_id=user.id, action="login_otp", entity="user", entity_id=user.id))
+    db.add(
+        AuditLog(user_id=user.id, action="login_otp", entity="user", entity_id=user.id)
+    )
     db.commit()
     return user

@@ -3,12 +3,11 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.core.limiter import limiter
+from app.core.security import create_access_token
 from app.deps import get_current_user, get_db
 from app.models.user import User
-from app.schemas.user import Token, UserCreate, UserOut
+from app.schemas.user import OtpRequest, OtpVerify, Token, UserCreate, UserOut
 from app.services.auth import authenticate_user, register_user
-from app.core.security import create_access_token
-from app.schemas.user import OtpRequest, OtpVerify
 from app.services.otp import request_otp, verify_otp
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -33,6 +32,7 @@ def login(
 @router.get("/me", response_model=UserOut)
 def read_me(current_user: User = Depends(get_current_user)):
     return current_user
+
 
 @router.post("/otp/request", status_code=202)
 @limiter.limit("5/minute")

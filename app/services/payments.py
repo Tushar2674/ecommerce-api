@@ -98,9 +98,13 @@ def _hmac_hex(secret: str, message: bytes) -> str:
     return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
-def checkout_signature_valid(rz_order_id: str, rz_payment_id: str, signature: str) -> bool:
+def checkout_signature_valid(
+    rz_order_id: str, rz_payment_id: str, signature: str
+) -> bool:
     """Razorpay signs 'order_id|payment_id' with your key secret."""
-    expected = _hmac_hex(settings.razorpay_key_secret, f"{rz_order_id}|{rz_payment_id}".encode())
+    expected = _hmac_hex(
+        settings.razorpay_key_secret, f"{rz_order_id}|{rz_payment_id}".encode()
+    )
     return hmac.compare_digest(expected, signature)
 
 
@@ -126,7 +130,9 @@ def mark_paid(
     if payment.status == "paid":
         return payment
 
-    order = db.scalar(select(Order).where(Order.id == payment.order_id).with_for_update())
+    order = db.scalar(
+        select(Order).where(Order.id == payment.order_id).with_for_update()
+    )
     payment.status = "paid"
     payment.razorpay_payment_id = razorpay_payment_id
     if order.status == "pending":

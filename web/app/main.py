@@ -218,6 +218,7 @@ async def shop(
         )
     return await render(request, "shop.html", context)
 
+
 @app.get("/product/{product_id}", response_class=HTMLResponse)
 async def product_detail(request: Request, product_id: int):
     try:
@@ -249,6 +250,7 @@ async def product_detail(request: Request, product_id: int):
         "cat_names": {c["id"]: c["name"] for c in categories},
     }
     return await render(request, "admin/products.html", context)
+
 
 # ---------- authentication ----------
 
@@ -320,6 +322,7 @@ async def register_submit(
         request, "register.html", {"error": error, "email": email}, status_code=400
     )
 
+
 @app.get("/login/otp", response_class=HTMLResponse)
 async def otp_request_page(
     request: Request, next_url: Annotated[str, Query(alias="next")] = "/shop"
@@ -374,7 +377,9 @@ async def otp_verify_page(
     if not email:
         return RedirectResponse("/login/otp", status_code=303)
     return await render(
-        request, "otp_verify.html", {"next_url": next_url, "error": None, "email": email}
+        request,
+        "otp_verify.html",
+        {"next_url": next_url, "error": None, "email": email},
     )
 
 
@@ -414,6 +419,7 @@ async def otp_verify_submit(
         {"next_url": next_url, "error": error, "email": email},
         status_code=400,
     )
+
 
 @app.post("/logout")
 async def logout():
@@ -647,6 +653,7 @@ async def cancel_order(request: Request, order_id: int):
         flash(request, "error", api_error(resp, "Could not cancel this order."))
     return RedirectResponse("/orders", status_code=303)
 
+
 # ---------- payment ----------
 
 
@@ -721,7 +728,11 @@ async def pay_verify(
                 headers=api_headers(request, token),
             )
     except httpx.HTTPError:
-        flash(request, "error", "Payment received but we could not confirm it yet. Check your orders shortly.")
+        flash(
+            request,
+            "error",
+            "Payment received but we could not confirm it yet. Check your orders shortly.",
+        )
         return RedirectResponse("/orders", status_code=303)
     if resp.status_code == 200:
         flash(request, "ok", f"Payment successful. Order #{order_id} is confirmed.")
@@ -750,6 +761,7 @@ async def pay_cod(request: Request, order_id: int):
         return RedirectResponse("/orders", status_code=303)
     flash(request, "error", api_error(resp, "Could not place the order."))
     return RedirectResponse(f"/pay/{order_id}", status_code=303)
+
 
 # ---------- admin ----------
 

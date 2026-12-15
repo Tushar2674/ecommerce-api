@@ -6,8 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.deps import get_current_user, get_db
-from app.routers import admin, auth, categories, orders, products , payments
-
+from app.routers import admin, auth, categories, orders, payments, products
 from app.schemas.user import UserOut
 
 app = FastAPI(title="E-commerce API")
