@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
+    google_api_key: str = ""
+    gemini_chat_model: str = "gemini-3.5-flash-lite"
+    gemini_embed_model: str = "gemini-embedding-001"
+    chroma_dir: str = "./chroma_data"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

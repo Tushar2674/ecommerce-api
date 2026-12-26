@@ -58,6 +58,7 @@
     {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.text }}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
+    {% include "partials/chat_widget.html" %}
 
   <footer class="site-footer">Shopyholic demo · FastAPI · MySQL · HTMX</footer>
 </body>

@@ -30,6 +30,10 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      CHROMA_DIR: /data/chroma
+    volumes:
+      - chroma_data:/data/chroma
     depends_on:
       db:
         condition: service_healthy
@@ -70,3 +74,4 @@ services:
 volumes:
   mysql_data:
   caddy_data:
+  chroma_data:

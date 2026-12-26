@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import FastAPI, Form, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -1152,3 +1152,38 @@ async def profile(request: Request):
         flash(request, "error", "Please log in to view your profile.")
         return RedirectResponse("/login?next=/profile", status_code=303)
     return await render(request, "profile.html")
+
+
+# ---------- shopping assistant ----------
+
+
+@app.post("/chat")
+async def chat(request: Request):
+    try:
+        body = await request.json()
+        message = str(body.get("message", "")).strip()[:500]
+    except ValueError:
+        return JSONResponse({"error": "Bad request."}, status_code=400)
+    if not message:
+        return JSONResponse({"error": "Please type a question."}, status_code=400)
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=45) as client:
+            resp = await client.post(
+                "/chat",
+                json={"message": message},
+                headers=api_headers(request, request.cookies.get(COOKIE_NAME)),
+            )
+    except httpx.HTTPError:
+        return JSONResponse(
+            {"error": "The assistant is unavailable right now."}, status_code=503
+        )
+    if resp.status_code == 200:
+        return JSONResponse({"answer": resp.json()["answer"]})
+    if resp.status_code == 429:
+        return JSONResponse(
+            {"error": "You're asking too fast. Please wait a minute."}, status_code=429
+        )
+    return JSONResponse(
+        {"error": api_error(resp, "The assistant is busy. Please try again.")},
+        status_code=503,
+    )
