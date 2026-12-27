@@ -6,3 +6,5 @@ __pycache__/
 .vscode/
 results*.csv
 loadtest/*.csv
+chroma_data/
+eval_results.json
