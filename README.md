@@ -7,7 +7,6 @@ with audit logs, and a RAG shopping assistant (Gemini + LangChain + LangGraph) t
 about products, policies and the customer's own orders.
 
 **Live demo:** https://shopyholic.duckdns.org (runs on AWS free-plan credits until June 2027; payments are in Razorpay test mode)
-**Demo video:** _add link here_
 
 | Home | Product page |
 |---|---|
