@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Shopyholic{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+{% if error %}
+  <div class="flash error">{{ error }}</div>
+{% else %}
+<div id="kpis" class="kpi-grid"></div>
+
+<div class="chart-grid">
+  <section class="card chart-card wide"><h3>Revenue per day (last 30 days)</h3><div class="chart-box"><canvas id="c-revenue"></canvas></div></section>
+  <section class="card chart-card"><h3>Orders by status</h3><div class="chart-box"><canvas id="c-status"></canvas></div></section>
+  <section class="card chart-card"><h3>Orders per day</h3><div class="chart-box"><canvas id="c-orders"></canvas></div></section>
+  <section class="card chart-card"><h3>Top products (units sold)</h3><div class="chart-box"><canvas id="c-top"></canvas></div></section>
+  <section class="card chart-card"><h3>Revenue by category</h3><div class="chart-box"><canvas id="c-category"></canvas></div></section>
+  <section class="card chart-card wide"><h3>New customers per day</h3><div class="chart-box"><canvas id="c-signups"></canvas></div></section>
+</div>
+
+<div class="chart-grid">
+  <section class="card chart-card">
+    <h3>Low stock</h3>
+    {% if data.low_stock_items %}
+    <table class="dash-table">
+      <tr><th>Product</th><th>Left</th><th></th></tr>
+      {% for p in data.low_stock_items %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td><span class="badge {{ 'admin' if p.stock == 0 else 'pending' }}">{{ p.stock }}</span></td>
+        <td><a href="/admin/products/{{ p.id }}/edit">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">All products are well stocked.</p>{% endif %}
+  </section>
+  <section class="card chart-card">
+    <h3>Recent activity</h3>
+    {% if data.recent_activity %}
+    <table class="dash-table">
+      <tr><th>When</th><th>User</th><th>Action</th></tr>
+      {% for a in data.recent_activity %}
+      <tr>
+        <td>{{ a.created_at.replace("T", " ") }}</td>
+        <td>{{ a.user_id if a.user_id else "-" }}</td>
+        <td>{{ a.action }} <span class="muted">{{ a.entity }} #{{ a.entity_id }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p><a href="/admin/audit">Open full audit log</a></p>
+    {% else %}<p class="muted">No activity yet.</p>{% endif %}
+  </section>
+</div>
+
+<script type="application/json" id="dash-data">{{ data|tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById("dash-data").textContent);
+  var k = data.kpis;
+  var inr = function (n) { return "\u20B9" + Math.round(n).toLocaleString("en-IN"); };
+  var num = function (n) { return Number(n).toLocaleString("en-IN"); };
+
+  var growth = "";
+  if (k.revenue_growth_pct !== null) {
+    growth = (k.revenue_growth_pct >= 0 ? "\u25B2 " : "\u25BC ") +
+             Math.abs(k.revenue_growth_pct).toFixed(1) + "% vs previous 30 days";
+  }
+  var cards = [
+    ["Revenue (paid orders)", inr(k.revenue_total), inr(k.revenue_30d) + " in last 30 days"],
+    ["Revenue, last 30 days", inr(k.revenue_30d), growth || "no earlier data to compare"],
+    ["Orders", num(k.orders_total), num(k.orders_today) + " today"],
+    ["Pending orders", num(k.pending_orders), "waiting for payment or delivery"],
+    ["Average order value", inr(k.avg_order_value), "paid orders"],
+    ["Customers", num(k.customers_total), num(k.new_customers_7d) + " new this week"],
+    ["Low stock", num(k.low_stock), num(k.out_of_stock) + " out of stock, " + num(k.active_products) + " active products"]
+  ];
+  var grid = document.getElementById("kpis");
+  cards.forEach(function (c) {
+    var box = document.createElement("div"); box.className = "card kpi";
+    var l = document.createElement("div"); l.className = "kpi-label"; l.textContent = c[0];
+    var v = document.createElement("div"); v.className = "kpi-value"; v.textContent = c[1];
+    var s = document.createElement("div"); s.className = "kpi-sub"; s.textContent = c[2];
+    box.appendChild(l); box.appendChild(v); box.appendChild(s); grid.appendChild(box);
+  });
+
+  var ACCENT = "#4f46e5", GREEN = "#16a34a", AMBER = "#d97706", GREY = "#9ca3af", TEAL = "#0d9488";
+  Chart.defaults.font.family = "inherit";
+  Chart.defaults.plugins.legend.display = false;
+
+  function dayLabels(points) {
+    return points.map(function (p) {
+      return new Date(p.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    });
+  }
+  function values(points) { return points.map(function (p) { return p.value; }); }
+  function labels(items) { return items.map(function (i) { return i.label; }); }
+
+  new Chart(document.getElementById("c-revenue"), {
+    type: "line",
+    data: { labels: dayLabels(data.revenue_by_day),
+            datasets: [{ data: values(data.revenue_by_day), borderColor: ACCENT,
+                         backgroundColor: "rgba(79,70,229,.12)", fill: true, tension: 0.3, pointRadius: 2 }] },
+    options: { maintainAspectRatio: false,
+               plugins: { tooltip: { callbacks: { label: function (c) { return inr(c.parsed.y); } } } },
+               scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return inr(v); } } } } }
+  });
+
+  var statusColors = { paid: GREEN, pending: AMBER, cancelled: GREY };
+  new Chart(document.getElementById("c-status"), {
+    type: "doughnut",
+    data: { labels: labels(data.orders_by_status),
+            datasets: [{ data: values(data.orders_by_status),
+                         backgroundColor: data.orders_by_status.map(function (s) { return statusColors[s.label] || ACCENT; }) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: true, position: "bottom" } } }
+  });
+
+  new Chart(document.getElementById("c-orders"), {
+    type: "bar",
+    data: { labels: dayLabels(data.orders_by_day),
+            datasets: [{ data: values(data.orders_by_day), backgroundColor: ACCENT }] },
+    options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  new Chart(document.getElementById("c-top"), {
+    type: "bar",
+    data: { labels: labels(data.top_products),
+            datasets: [{ data: values(data.top_products), backgroundColor: TEAL }] },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+               scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  new Chart(document.getElementById("c-category"), {
+    type: "bar",
+    data: { labels: labels(data.revenue_by_category),
+            datasets: [{ data: values(data.revenue_by_category), backgroundColor: ACCENT }] },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+               plugins: { tooltip: { callbacks: { label: function (c) { return inr(c.parsed.x); } } } },
+               scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return inr(v); } } } } }
+  });
+
+  new Chart(document.getElementById("c-signups"), {
+    type: "line",
+    data: { labels: dayLabels(data.signups_by_day),
+            datasets: [{ data: values(data.signups_by_day), borderColor: TEAL, tension: 0.3, pointRadius: 2 }] },
+    options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
