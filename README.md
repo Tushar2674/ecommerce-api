@@ -13,9 +13,13 @@ about products, policies and the customer's own orders.
 |---|---|
 | ![Home](docs/home.png) | ![Product](docs/product.png) |
 
-| AI assistant | Admin audit log |
+| AI assistant | Admin dashboard (demo data) |
 |---|---|
-| ![Assistant](docs/chat.png) | ![Audit log](docs/audit.png) |
+| ![Assistant](docs/chat.png) | ![Dashboard](docs/dashboard.png) |
+
+| Admin audit log | |
+|---|---|
+| ![Audit log](docs/audit.png) | |
 
 ## Features
 
@@ -32,8 +36,11 @@ about products, policies and the customer's own orders.
 - Role-based access control (customer vs admin), with the role read from the database on every request
 
 **Admin**
+- Dashboard: revenue, orders, customers, average order value and stock KPIs, with charts for revenue and orders per day, orders by status, top products, revenue by category and new customers; totals are computed in SQL, not in Python
 - Product and category management
 - Audit log of who logged in and who changed what (orders, products, payments)
+
+> **Demo data:** the live dashboard is filled with generated demo customers and orders (`scripts/seed_demo_orders.py`, emails `demo.*@example.com`) so the charts have something to show. Remove them any time with `python -m scripts.seed_demo_orders --clear`.
 
 **AI shopping assistant**
 - Answers product questions, compares products, explains store policies, and shows the logged-in customer's own order status
@@ -99,6 +106,8 @@ docker compose up -d db redis   # MySQL and Redis
 pip install -r requirements.txt
 alembic upgrade head
 python seed_products.py         # sample catalog (DummyJSON)
+python -m scripts.seed_more_products   # more products with pictures
+python -m scripts.seed_demo_orders     # optional: demo customers and orders for the dashboard
 python -m app.services.rag.ingest   # build the assistant's index (needs GOOGLE_API_KEY)
 
 uvicorn app.main:app --reload --port 8000          # API, docs at /docs
@@ -164,4 +173,5 @@ That is bcrypt's deliberate cost. Login is also rate limited to 5 per minute.
 - Product images are set by URL; there is no image upload yet
 - Online-payment orders that are never paid keep their stock reserved until cancelled (a scheduled cleanup job is the fix)
 - One server and one database; no horizontal scaling tested
-- Admin dashboard with sales charts is planned
+- Cash on Delivery orders stay "pending", so they are not counted as revenue (a "mark COD as paid" admin action is the next step)
+- Dashboard revenue is grouped by order date, not payment date
