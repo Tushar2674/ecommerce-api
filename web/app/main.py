@@ -806,7 +806,7 @@ def product_payload(name, description, price, stock, category_id, image_url=""):
 
 @app.get("/admin")
 async def admin_home():
-    return RedirectResponse("/admin/products", status_code=303)
+    return RedirectResponse("/admin/dashboard", status_code=303)
 
 
 @app.get("/admin/products", response_class=HTMLResponse)
@@ -1144,6 +1144,30 @@ async def admin_product_toggle(request: Request, product_id: int):
     except httpx.HTTPError:
         flash(request, "error", "The server is unavailable. Please try again.")
     return RedirectResponse("/admin/products", status_code=303)
+
+
+@app.get("/admin/dashboard", response_class=HTMLResponse)
+async def admin_dashboard(request: Request):
+    token, redirect = await admin_guard(request)
+    if redirect:
+        return redirect
+    data, error = None, None
+    try:
+        async with httpx.AsyncClient(base_url=API_URL, timeout=20) as client:
+            resp = await client.get(
+                "/admin/dashboard", headers=api_headers(request, token)
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+        else:
+            error = api_error(resp, "Could not load the dashboard.")
+    except httpx.HTTPError:
+        error = "The server is unavailable. Please try again."
+    return await render(
+        request,
+        "admin/dashboard.html",
+        {"tab": "dashboard", "data": data, "error": error},
+    )
 
 
 @app.get("/profile", response_class=HTMLResponse)

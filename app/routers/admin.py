@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_db, require_admin
 from app.schemas.audit_logs import AuditLogOut
+from app.schemas.dashboard import DashboardOut
 from app.schemas.products import ProductOut, ProductPage
 from app.services import audit_logs as audit_service
+from app.services import dashboard as dashboard_service
 from app.services import products as product_service
 
 router = APIRouter(
@@ -48,3 +50,8 @@ def list_all_products(
 @router.get("/products/{product_id}", response_model=ProductOut)
 def get_any_product(product_id: int, db: Session = Depends(get_db)):
     return product_service.get_product_admin(db, product_id)
+
+
+@router.get("/dashboard", response_model=DashboardOut)
+def dashboard(db: Session = Depends(get_db)):
+    return dashboard_service.get_dashboard(db)

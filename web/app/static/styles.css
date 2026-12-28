@@ -213,3 +213,16 @@ a.thumb { text-decoration: none; }
 .chat-msg a { color: #4f46e5; text-decoration: underline; }
 .chat-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #eee; }
 .chat-form input { flex: 1; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0; }
+.kpi { padding: 14px 16px; }
+.kpi-label { font-size: 13px; color: #6b7280; }
+.kpi-value { font-size: 26px; font-weight: 700; margin: 4px 0; }
+.kpi-sub { font-size: 12px; color: #6b7280; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.chart-card { padding: 14px 16px; }
+.chart-card.wide { grid-column: 1 / -1; }
+.chart-card h3 { margin: 0 0 10px; font-size: 15px; }
+.chart-box { position: relative; height: 260px; }
+.dash-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dash-table th, .dash-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #eee; }
+.muted { color: #6b7280; font-size: 13px; }
